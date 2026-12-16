@@ -140,6 +140,7 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <!-- Search Box with watermark -->
@@ -191,7 +192,8 @@
                          ScrollViewer.CanContentScroll="True"
                          VirtualizingPanel.IsVirtualizing="True"
                          VirtualizingPanel.VirtualizationMode="Recycling"
-                         ItemContainerStyle="{StaticResource EmojiItemStyle}">
+                         ItemContainerStyle="{StaticResource EmojiItemStyle}"
+                         SelectionChanged="EmojiGrid_SelectionChanged">
                     <ListBox.Resources>
                         <Style TargetType="ScrollBar" BasedOn="{StaticResource ThemedScrollBar}"/>
                     </ListBox.Resources>
@@ -202,9 +204,84 @@
                     </ListBox.ItemsPanel>
                 </ListBox>
 
+                <!-- Selection hints: fixed height keeps the grid stable when
+                     moving between short and long keyword suggestions. -->
+                <Border x:Name="EmojiHintsPanel"
+                        Grid.Row="3"
+                        Visibility="Collapsed"
+                        DataContext="{Binding SelectedItem, ElementName=EmojiGrid}"
+                        Height="62"
+                        Margin="12,0,12,4"
+                        Padding="0,3,0,0"
+                        BorderThickness="0,1,0,0"
+                        BorderBrush="{DynamicResource SearchBorderBrush}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Name, FallbackValue=''}"
+                                   ToolTip="{Binding Name}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource HeaderForegroundBrush}"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <ItemsControl x:Name="EmojiHintChips"
+                                      Margin="0,2,0,0"
+                                      ClipToBounds="True"
+                                      AutomationProperties.Name="Suggested search keywords">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="MaxWidth" Value="112"/>
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource HoverBrush}"
+                                            CornerRadius="7"
+                                            Padding="5,1"
+                                            Margin="0,0,4,3">
+                                        <TextBlock FontSize="11"
+                                                   Foreground="{DynamicResource SearchForegroundBrush}"
+                                                   TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Prefix, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="{Binding Suffix, Mode=OneWay}" Foreground="{DynamicResource HeaderForegroundBrush}"/><Run Text="{Binding RankLabel, Mode=OneWay}" Foreground="{DynamicResource HeaderForegroundBrush}"/>
+                                        </TextBlock>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                            <ItemsControl.ToolTip>
+                                <ToolTip DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}"
+                                         Background="{DynamicResource WindowBackgroundBrush}"
+                                         BorderBrush="{DynamicResource WindowBorderBrush}">
+                                    <ItemsControl ItemsSource="{Binding}" MaxWidth="340">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource HoverBrush}"
+                                                        CornerRadius="7"
+                                                        Padding="5,1"
+                                                        Margin="0,0,4,3">
+                                                    <TextBlock Text="{Binding}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource SearchForegroundBrush}"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ToolTip>
+                            </ItemsControl.ToolTip>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
                 <!-- Category Tabs at Bottom -->
                 <ListBox x:Name="CategoryTabs"
-                         Grid.Row="3"
+                         Grid.Row="4"
                          Height="42"
                          Background="{DynamicResource TabStripBackgroundBrush}"
                          BorderThickness="0"

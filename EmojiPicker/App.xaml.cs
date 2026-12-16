@@ -251,6 +251,27 @@ namespace EmojiPicker
 
             menu.Items.Add(startupItem);
 
+            var hintsItem = new ToolStripMenuItem("Show emoji search hints")
+            {
+                Checked = Settings.Current.ShowEmojiHints,
+            };
+            hintsItem.Click += (_, _) =>
+            {
+                var enabled = !hintsItem.Checked;
+                try
+                {
+                    Settings.SetShowEmojiHints(enabled);
+                    hintsItem.Checked = enabled;
+                    picker?.SetEmojiHintsVisibility(enabled);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Could not update the emoji hints setting: {ex.Message}",
+                        "Classic Emoji Picker", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            };
+            menu.Items.Add(hintsItem);
+
             var loggingItem = new ToolStripMenuItem("Debug logging")
             {
                 Checked = Logger.Enabled,

@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -18,6 +20,9 @@ namespace EmojiPicker
     public partial class MainWindow : Window
     {
         private const int MaxRecentEmojis = 24;
+        private const int MaxSearchHints = 6;
+        private const int MaxCachedHintLists = 48;
+        private const int MinHintPrefixLength = 3;
         private const string RecentCategoryKey = "Recent";
         private const string SearchHeader = "Search results";
 
@@ -68,10 +73,13 @@ namespace EmojiPicker
         private string currentCategory = DefaultCategoryKey;
         private bool isShowing;
         private bool recentsDirty;
+        private readonly Dictionary<Emoji, HintSet> searchHintCache = new Dictionary<Emoji, HintSet>();
+        private CancellationTokenSource? hintsCancellation;
 
         public MainWindow()
         {
             InitializeComponent();
+            SetEmojiHintsVisibility(Settings.Current.ShowEmojiHints);
             InitializeEmojis();
             LoadRecentEmojis();
 
@@ -80,6 +88,198 @@ namespace EmojiPicker
 
             CategoryTabs.ItemsSource = Categories;
             CategoryTabs.SelectedIndex = Categories.FindIndex(category => category.Key == currentCategory);
+        }
+
+        public void SetEmojiHintsVisibility(bool enabled)
+        {
+            EmojiHintsPanel.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            UpdateEmojiHints();
+        }
+
+        private void EmojiGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            UpdateEmojiHints();
+        }
+
+        private async void UpdateEmojiHints()
+        {
+            if (EmojiHintsPanel == null || EmojiHintChips == null)
+            {
+                return; // UI not ready yet
+            }
+
+            hintsCancellation?.Cancel();
+            EmojiHintChips.ItemsSource = null;
+            EmojiHintChips.Tag = null;
+
+            if (EmojiHintsPanel.Visibility != Visibility.Visible || EmojiGrid.SelectedItem is not Emoji emoji)
+            {
+                return;
+            }
+
+            if (searchHintCache.TryGetValue(emoji, out var cached))
+            {
+                EmojiHintChips.ItemsSource = cached.Suggestions;
+                EmojiHintChips.Tag = cached.Terms;
+                return;
+            }
+
+            // Evaluate queries on demand off the UI thread, so rapid arrow-key
+            // navigation stays responsive. Obsolete requests are cancelled.
+            var cancellation = new CancellationTokenSource();
+            hintsCancellation = cancellation;
+            try
+            {
+                var hints = await Task.Run(() => BuildSearchHints(emoji, cancellation.Token), cancellation.Token);
+                if (cancellation.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                if (searchHintCache.Count >= MaxCachedHintLists)
+                {
+                    searchHintCache.Clear();
+                }
+
+                searchHintCache[emoji] = hints;
+                EmojiHintChips.ItemsSource = hints.Suggestions;
+                EmojiHintChips.Tag = hints.Terms;
+            }
+            catch (OperationCanceledException)
+            {
+                // A new selection superseded this one.
+            }
+            finally
+            {
+                if (ReferenceEquals(hintsCancellation, cancellation))
+                {
+                    hintsCancellation = null;
+                }
+
+                cancellation.Dispose();
+            }
+        }
+
+        private sealed record SearchHint(string Term, string Prefix, int Rank, int Matches)
+        {
+            public string Suffix => Term[Prefix.Length..];
+            public string RankLabel => Rank > 1 ? $" #{Rank}" : string.Empty;
+            public double Score => Prefix.Length + (2 * Math.Log2(Matches));
+        }
+
+        private sealed record HintSet(string[] Terms, SearchHint[] Suggestions);
+
+        private HintSet BuildSearchHints(Emoji emoji, CancellationToken cancellationToken)
+        {
+            // The source is space-separated search tags, plus words from the
+            // name. Each candidate is a real query, not a generated synonym.
+            var terms = emoji.Keywords.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Concat(emoji.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            var index = allEmojis.IndexOf(emoji);
+            if (index < 0)
+            {
+                return new HintSet(terms, Array.Empty<SearchHint>());
+            }
+
+            var stats = new Dictionary<string, (int Rank, int Matches)>(StringComparer.OrdinalIgnoreCase);
+
+            (int Rank, int Matches) QueryStats(string query)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (stats.TryGetValue(query, out var cached))
+                {
+                    return cached;
+                }
+
+                // Every query here is a prefix of a real name/keyword term.
+                var selectedPriority = GetSearchPriority(emoji, query, index);
+                if (!selectedPriority.HasValue)
+                {
+                    return (int.MaxValue, 0);
+                }
+
+                var rank = 1;
+                var matches = 0;
+                for (var i = 0; i < allEmojis.Count; i++)
+                {
+                    if ((i & 63) == 0)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+
+                    if (GetSearchPriority(allEmojis[i], query, i) is { } priority)
+                    {
+                        matches++;
+                        if (priority.CompareTo(selectedPriority.Value) < 0)
+                        {
+                            rank++;
+                        }
+                    }
+                }
+
+                var result = (rank, matches);
+                stats[query] = result;
+                return result;
+            }
+
+            var candidates = new List<SearchHint>();
+            foreach (var term in terms.Where(term => term.Length >= 2))
+            {
+                var prefix = term;
+                var result = QueryStats(term);
+                // Find the shortest first-result prefix (at least three
+                // characters unless the full keyword itself is shorter).
+                for (var length = Math.Min(MinHintPrefixLength, term.Length); length < term.Length; length++)
+                {
+                    if (char.IsHighSurrogate(term[length - 1]))
+                    {
+                        continue;
+                    }
+
+                    var candidate = term[..length];
+                    var candidateResult = QueryStats(candidate);
+                    if (candidateResult.Rank == 1)
+                    {
+                        prefix = candidate;
+                        result = candidateResult;
+                        break;
+                    }
+                }
+
+                if (result.Matches > 0)
+                {
+                    candidates.Add(new SearchHint(term, prefix, result.Rank, result.Matches));
+                }
+            }
+
+            var suggestions = new List<SearchHint>();
+            var hasFirstResult = candidates.Any(hint => hint.Rank == 1);
+            foreach (var hint in candidates
+                .Where(hint => !hasFirstResult || hint.Rank == 1)
+                .OrderBy(hint => hint.Rank)
+                .ThenBy(hint => hint.Score)
+                .ThenBy(hint => hint.Term.Length)
+                .ThenBy(hint => hint.Term, StringComparer.OrdinalIgnoreCase))
+            {
+                // Don't waste pills on variations of the same effective query.
+                if (suggestions.Any(existing =>
+                    existing.Prefix.StartsWith(hint.Prefix, StringComparison.OrdinalIgnoreCase) ||
+                    hint.Prefix.StartsWith(existing.Prefix, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                suggestions.Add(hint);
+                if (suggestions.Count == MaxSearchHints)
+                {
+                    break;
+                }
+            }
+
+            return new HintSet(terms, suggestions.ToArray());
         }
 
         // The items panel hosting the emoji cells; cached after the first lookup.
@@ -514,46 +714,48 @@ namespace EmojiPicker
                 return;
             }
 
-            // Rank matches by quality, then by real-world usage:
-            //  - word-start matches (name or keyword) come before mid-word ones
-            //  - within that, order by Unicode usage-frequency tier, with
-            //    keyword-only matches handicapped one tier so a hidden tag needs
-            //    to be genuinely more popular to outrank a visible name match
-            //    (e.g. "spl": 💦's "splash" keyword beats 🖐️ "…fingers splayed",
-            //    but "whi": ⚪ "white circle" still beats 💟's "white" tag)
-            var scored = new List<(Emoji Emoji, int Tier, int Score, bool IsName, int Index)>();
+            var scored = new List<(Emoji Emoji, (int Tier, int Score, int NamePenalty, int Index) Priority)>();
             for (var i = 0; i < allEmojis.Count; i++)
             {
                 var emoji = allEmojis[i];
-                var nameWordStart = HasWordStartMatch(emoji.Name, searchText);
-                var keywordWordStart = HasWordStartMatch(emoji.Keywords, searchText);
-                var nameContains = nameWordStart || emoji.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase);
-                var keywordContains = keywordWordStart || emoji.Keywords.Contains(searchText, StringComparison.OrdinalIgnoreCase);
-
-                if (!nameContains && !keywordContains)
+                if (GetSearchPriority(emoji, searchText, i) is { } priority)
                 {
-                    continue;
+                    scored.Add((emoji, priority));
                 }
-
-                var tier = nameWordStart || keywordWordStart ? 0 : 1;
-                var isName = tier == 0 ? nameWordStart : nameContains;
-                var score = emoji.Popularity + (isName ? 0 : 1);
-                scored.Add((emoji, tier, score, isName, i));
             }
 
             var filteredEmojis = scored
-                .OrderBy(match => match.Tier)
-                .ThenBy(match => match.Score)
-                .ThenByDescending(match => match.IsName)
-                .ThenBy(match => match.Index)
+                .OrderBy(match => match.Priority)
                 .Select(match => match.Emoji)
                 .ToList();
 
-            Logger.Log($"Search '{searchText}' -> {scored.Count(match => match.Tier == 0)} word-start + " +
-                $"{scored.Count(match => match.Tier == 1)} substring; top: " +
+            Logger.Log($"Search '{searchText}' -> {scored.Count(match => match.Priority.Tier == 0)} word-start + " +
+                $"{scored.Count(match => match.Priority.Tier == 1)} substring; top: " +
                 string.Join(", ", filteredEmojis.Take(3).Select(emoji => emoji.Name)));
             CategoryHeader.Text = SearchHeader;
             ShowEmojis(filteredEmojis);
+        }
+
+        // Rank matches by quality, then by real-world usage (also used to
+        // evaluate suggested searches). The tuple preserves the existing order:
+        // word-start before substring, popularity with a one-tier keyword-only
+        // penalty, then name before keyword matches, then original index.
+        private static (int Tier, int Score, int NamePenalty, int Index)? GetSearchPriority(Emoji emoji, string query, int index)
+        {
+            var nameWordStart = HasWordStartMatch(emoji.Name, query);
+            var keywordWordStart = HasWordStartMatch(emoji.Keywords, query);
+            var nameContains = nameWordStart || emoji.Name.Contains(query, StringComparison.OrdinalIgnoreCase);
+            var keywordContains = keywordWordStart || emoji.Keywords.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+            if (!nameContains && !keywordContains)
+            {
+                return null;
+            }
+
+            var tier = nameWordStart || keywordWordStart ? 0 : 1;
+            var isName = tier == 0 ? nameWordStart : nameContains;
+            var namePenalty = isName ? 0 : 1;
+            return (tier, emoji.Popularity + namePenalty, namePenalty, index);
         }
 
         // True when the query appears at the start of any word (words separated
