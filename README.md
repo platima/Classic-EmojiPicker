@@ -117,7 +117,7 @@ Classic Emoji Picker then lives in the system tray. Press **Win+.** anywhere to 
 4. **Press Enter** (or click an emoji) to insert it into the app you were using
 5. If there is no target window, the emoji is copied to the clipboard instead
 
-Right-click the tray icon and enable **Show emoji search hints** to display the highlighted emoji's name and search keywords above the category tabs. Hover over the keywords to read the full list if it is truncated. Hints are off by default.
+Right-click the tray icon and enable **Show emoji search hints** to display the highlighted emoji's name and up to six suggested searches above the category tabs. The bold prefix is sufficient to find the emoji as the first result; if no candidate comes first, its result position is shown as `#n`. Hover over the suggestions for the complete keyword list. Hints are off by default.
 
 The picker hides after inserting an emoji (or when it loses focus, or on ESC) and waits in the tray for the next Win+.. Recently used emojis are saved to `%APPDATA%\ClassicEmojiPicker\recent.json` and shown in the Recent tab 🕒.
 
@@ -151,7 +151,7 @@ When a joined emoji is pasted, the app briefly puts it on the clipboard, sends C
 
 ### `showEmojiHints` - optional search hints
 
-Set to `true` to display the highlighted emoji's name and existing search keywords while browsing. Defaults to `false` (the original layout with the full grid). The **Show emoji search hints** tray toggle applies immediately and saves this setting for the next launch.
+Set to `true` to display the highlighted emoji's name and ranked search suggestions while browsing. Defaults to `false` (the original layout with the full grid). The **Show emoji search hints** tray toggle applies immediately and saves this setting for the next launch.
 
 ## How the Win+. takeover works
 

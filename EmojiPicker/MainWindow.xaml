@@ -192,7 +192,8 @@
                          ScrollViewer.CanContentScroll="True"
                          VirtualizingPanel.IsVirtualizing="True"
                          VirtualizingPanel.VirtualizationMode="Recycling"
-                         ItemContainerStyle="{StaticResource EmojiItemStyle}">
+                         ItemContainerStyle="{StaticResource EmojiItemStyle}"
+                         SelectionChanged="EmojiGrid_SelectionChanged">
                     <ListBox.Resources>
                         <Style TargetType="ScrollBar" BasedOn="{StaticResource ThemedScrollBar}"/>
                     </ListBox.Resources>
@@ -203,14 +204,13 @@
                     </ListBox.ItemsPanel>
                 </ListBox>
 
-                <!-- Selection hints: bind to the selected item, not the focused
-                     control (keyboard focus stays in the search box). Fixed height
-                     keeps the grid stable when moving between short and long tags. -->
+                <!-- Selection hints: fixed height keeps the grid stable when
+                     moving between short and long keyword suggestions. -->
                 <Border x:Name="EmojiHintsPanel"
                         Grid.Row="3"
                         Visibility="Collapsed"
                         DataContext="{Binding SelectedItem, ElementName=EmojiGrid}"
-                        Height="52"
+                        Height="62"
                         Margin="12,0,12,4"
                         Padding="0,3,0,0"
                         BorderThickness="0,1,0,0"
@@ -222,24 +222,60 @@
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource HeaderForegroundBrush}"
                                    TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Keywords, FallbackValue=''}"
-                                   Margin="0,1,0,0"
-                                   FontSize="11"
-                                   Foreground="{DynamicResource HeaderForegroundBrush}"
-                                   Height="28"
-                                   LineHeight="14"
-                                   LineStackingStrategy="BlockLineHeight"
-                                   TextWrapping="Wrap"
-                                   TextTrimming="WordEllipsis"
-                                   AutomationProperties.Name="Search keywords">
-                            <TextBlock.ToolTip>
-                                <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                    <TextBlock Text="{Binding Keywords}"
-                                               MaxWidth="340"
-                                               TextWrapping="Wrap"/>
+                        <ItemsControl x:Name="EmojiHintChips"
+                                      Margin="0,2,0,0"
+                                      ClipToBounds="True"
+                                      AutomationProperties.Name="Suggested search keywords">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="MaxWidth" Value="112"/>
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource HoverBrush}"
+                                            CornerRadius="7"
+                                            Padding="5,1"
+                                            Margin="0,0,4,3">
+                                        <TextBlock FontSize="11"
+                                                   Foreground="{DynamicResource SearchForegroundBrush}"
+                                                   TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Prefix, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="{Binding Suffix, Mode=OneWay}" Foreground="{DynamicResource HeaderForegroundBrush}"/><Run Text="{Binding RankLabel, Mode=OneWay}" Foreground="{DynamicResource HeaderForegroundBrush}"/>
+                                        </TextBlock>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                            <ItemsControl.ToolTip>
+                                <ToolTip DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}"
+                                         Background="{DynamicResource WindowBackgroundBrush}"
+                                         BorderBrush="{DynamicResource WindowBorderBrush}">
+                                    <ItemsControl ItemsSource="{Binding}" MaxWidth="340">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource HoverBrush}"
+                                                        CornerRadius="7"
+                                                        Padding="5,1"
+                                                        Margin="0,0,4,3">
+                                                    <TextBlock Text="{Binding}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource SearchForegroundBrush}"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </ToolTip>
-                            </TextBlock.ToolTip>
-                        </TextBlock>
+                            </ItemsControl.ToolTip>
+                        </ItemsControl>
                     </StackPanel>
                 </Border>
 
