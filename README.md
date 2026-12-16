@@ -114,6 +114,7 @@ Classic Emoji Picker then lives in the system tray. Press **Win+.** anywhere to 
 1. In any app, press **Win+.** (or double-click the tray icon) to open the picker at your text caret (falling back to the mouse pointer when the app doesn't expose a caret)
 2. **Type** to search - the search box is focused from the start
 3. **Browse** categories with **Tab / Shift+Tab** (or click the tabs at the bottom); move the highlight with the arrow keys
+   The panel above the category tabs shows the highlighted emoji's name and search keywords. Hover over the keywords to read the full list if it is truncated.
 4. **Press Enter** (or click an emoji) to insert it into the app you were using
 5. If there is no target window, the emoji is copied to the clipboard instead
 

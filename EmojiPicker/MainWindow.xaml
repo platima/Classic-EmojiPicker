@@ -140,6 +140,7 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <!-- Search Box with watermark -->
@@ -202,9 +203,47 @@
                     </ListBox.ItemsPanel>
                 </ListBox>
 
+                <!-- Selection hints: bind to the selected item, not the focused
+                     control (keyboard focus stays in the search box). Fixed height
+                     keeps the grid stable when moving between short and long tags. -->
+                <Border Grid.Row="3"
+                        DataContext="{Binding SelectedItem, ElementName=EmojiGrid}"
+                        Height="52"
+                        Margin="12,0,12,4"
+                        Padding="0,3,0,0"
+                        BorderThickness="0,1,0,0"
+                        BorderBrush="{DynamicResource SearchBorderBrush}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Name, FallbackValue=''}"
+                                   ToolTip="{Binding Name}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource HeaderForegroundBrush}"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Keywords, FallbackValue=''}"
+                                   Margin="0,1,0,0"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource HeaderForegroundBrush}"
+                                   Height="28"
+                                   LineHeight="14"
+                                   LineStackingStrategy="BlockLineHeight"
+                                   TextWrapping="Wrap"
+                                   TextTrimming="WordEllipsis"
+                                   AutomationProperties.Name="Search keywords">
+                            <TextBlock.ToolTip>
+                                <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <TextBlock Text="{Binding Keywords}"
+                                               MaxWidth="340"
+                                               TextWrapping="Wrap"/>
+                                </ToolTip>
+                            </TextBlock.ToolTip>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
                 <!-- Category Tabs at Bottom -->
                 <ListBox x:Name="CategoryTabs"
-                         Grid.Row="3"
+                         Grid.Row="4"
                          Height="42"
                          Background="{DynamicResource TabStripBackgroundBrush}"
                          BorderThickness="0"
