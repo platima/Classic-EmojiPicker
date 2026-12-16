@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Selection hints** show the highlighted emoji's name and existing search keywords while browsing categories, recents and search results, so users can learn what to type next time.
+- **Optional selection hints** show the highlighted emoji's name and existing search keywords while browsing categories, recents and search results. Off by default; enable **Show emoji search hints** in the tray menu. The choice is saved for future launches.
 
 ### Changed
 - **Standardised release artifact names** to `Classic-EmojiPicker-v<version>-<type>-win-x64.<ext>` (e.g. `Classic-EmojiPicker-v0.1.9-setup-win-x64.msi`, `...-setup-lite-win-x64.exe`, `...-portable-win-x64.zip`), replacing the previous mix of `EmojiPicker-Setup-*` and `ClassicEmojiPicker-*` names. Takes effect on the next release

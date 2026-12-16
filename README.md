@@ -88,7 +88,7 @@ Note: in an all-users/MSI install, autostart lives in HKLM. The tray icon's "Sta
 >
 > The files are safe; this is Windows being cautious about new, unsigned downloads. Code signing is planned to remove the warning.
 
-Classic Emoji Picker then lives in the system tray. Press **Win+.** anywhere to open it. Right-click the tray icon for **Open Emoji Picker**, a **Start with Windows** toggle, a **Debug logging** toggle (writes a diagnostic log to `%APPDATA%\ClassicEmojiPicker\debug.log` if you ever need to troubleshoot), and **Exit**.
+Classic Emoji Picker then lives in the system tray. Press **Win+.** anywhere to open it. Right-click the tray icon for **Open Emoji Picker**, a **Start with Windows** toggle, a **Show emoji search hints** toggle, a **Debug logging** toggle (writes a diagnostic log to `%APPDATA%\ClassicEmojiPicker\debug.log` if you ever need to troubleshoot), and **Exit**.
 
 > **Restoring the built-in panel:** while Classic Emoji Picker is running it intercepts Win+.. Choose **Exit** from the tray icon (and untick Start with Windows) to hand the shortcut back to Windows.
 
@@ -114,9 +114,10 @@ Classic Emoji Picker then lives in the system tray. Press **Win+.** anywhere to 
 1. In any app, press **Win+.** (or double-click the tray icon) to open the picker at your text caret (falling back to the mouse pointer when the app doesn't expose a caret)
 2. **Type** to search - the search box is focused from the start
 3. **Browse** categories with **Tab / Shift+Tab** (or click the tabs at the bottom); move the highlight with the arrow keys
-   The panel above the category tabs shows the highlighted emoji's name and search keywords. Hover over the keywords to read the full list if it is truncated.
 4. **Press Enter** (or click an emoji) to insert it into the app you were using
 5. If there is no target window, the emoji is copied to the clipboard instead
+
+Right-click the tray icon and enable **Show emoji search hints** to display the highlighted emoji's name and search keywords above the category tabs. Hover over the keywords to read the full list if it is truncated. Hints are off by default.
 
 The picker hides after inserting an emoji (or when it loses focus, or on ESC) and waits in the tray for the next Win+.. Recently used emojis are saved to `%APPDATA%\ClassicEmojiPicker\recent.json` and shown in the Recent tab 🕒.
 
@@ -141,11 +142,16 @@ When a joined emoji is pasted, the app briefly puts it on the clipboard, sends C
 ```json
 {
   "emojiInsertMode": "hybrid",
-  "pasteRestoreDelayMs": 250
+  "pasteRestoreDelayMs": 250,
+  "showEmojiHints": false
 }
 ```
 
 > When an emoji is pasted, it briefly goes on the clipboard and Ctrl+V is sent; your **entire** previous clipboard (text **and** non-text like images or copied files) is snapshotted and restored afterwards. Both the paste and the restore are tagged to stay out of **Clipboard History (Win+V)**, Cloud Clipboard, and clipboard managers, so it doesn't pollute your history stack. Use `keystroke` mode if you never want the clipboard touched at all.
+
+### `showEmojiHints` - optional search hints
+
+Set to `true` to display the highlighted emoji's name and existing search keywords while browsing. Defaults to `false` (the original layout with the full grid). The **Show emoji search hints** tray toggle applies immediately and saves this setting for the next launch.
 
 ## How the Win+. takeover works
 

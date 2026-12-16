@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace EmojiPicker
@@ -53,6 +54,10 @@ namespace EmojiPicker
         [JsonPropertyName("pasteRestoreDelayMs")]
         public int PasteRestoreDelayMs { get; set; } = 250;
 
+        /// <summary>Show the highlighted emoji's name and search keywords.</summary>
+        [JsonPropertyName("showEmojiHints")]
+        public bool ShowEmojiHints { get; set; } = false;
+
         [JsonIgnore]
         public EmojiInsertMode InsertMode => EmojiInsertMode?.Trim().ToLowerInvariant() switch
         {
@@ -85,6 +90,22 @@ namespace EmojiPicker
             }
 
             Logger.Log($"Settings: emojiInsertMode={Current.InsertMode}");
+        }
+
+        /// <summary>Persist the tray toggle without overwriting other settings edited on disk.</summary>
+        public static void SetShowEmojiHints(bool enabled)
+        {
+            var settings = File.Exists(FilePath)
+                ? JsonNode.Parse(File.ReadAllText(FilePath))?.AsObject()
+                    ?? throw new JsonException("Settings must contain a JSON object.")
+                : JsonSerializer.SerializeToNode(Current)!.AsObject();
+            settings["showEmojiHints"] = enabled;
+
+            Directory.CreateDirectory(Dir);
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tmp, FilePath, overwrite: true);
+            Current.ShowEmojiHints = enabled;
         }
 
         private static void Save()

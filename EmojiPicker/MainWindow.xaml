@@ -206,7 +206,9 @@
                 <!-- Selection hints: bind to the selected item, not the focused
                      control (keyboard focus stays in the search box). Fixed height
                      keeps the grid stable when moving between short and long tags. -->
-                <Border Grid.Row="3"
+                <Border x:Name="EmojiHintsPanel"
+                        Grid.Row="3"
+                        Visibility="Collapsed"
                         DataContext="{Binding SelectedItem, ElementName=EmojiGrid}"
                         Height="52"
                         Margin="12,0,12,4"

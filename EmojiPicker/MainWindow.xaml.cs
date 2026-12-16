@@ -72,6 +72,7 @@ namespace EmojiPicker
         public MainWindow()
         {
             InitializeComponent();
+            SetEmojiHintsVisibility(Settings.Current.ShowEmojiHints);
             InitializeEmojis();
             LoadRecentEmojis();
 
@@ -80,6 +81,11 @@ namespace EmojiPicker
 
             CategoryTabs.ItemsSource = Categories;
             CategoryTabs.SelectedIndex = Categories.FindIndex(category => category.Key == currentCategory);
+        }
+
+        public void SetEmojiHintsVisibility(bool enabled)
+        {
+            EmojiHintsPanel.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // The items panel hosting the emoji cells; cached after the first lookup.
